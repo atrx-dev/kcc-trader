@@ -55,7 +55,7 @@ export function FoilCard({ card, children }: { card: Card; children: ReactNode }
   const besties = finish === "besties";
   const kccChan = finish === "kcc-chan";
   const border = card.border || "starry";
-  const halloween = border.startsWith("halloween-");
+  const eventFrame = border.startsWith("halloween-") || border.startsWith("christmas-");
   const standardShine = isStandardShineBorder(border);
   const stars = besties ? BESTIES_STARS : SSS_STARS;
   return (
@@ -64,9 +64,9 @@ export function FoilCard({ card, children }: { card: Card; children: ReactNode }
         className="foil-sample"
         data-tier={besties ? "SS" : card.rank}
         data-holo={finish ?? (card.rank === "SSS" ? border : undefined)}
-        data-frame-only={halloween ? "true" : "false"}
+        data-frame-only={eventFrame ? "true" : "false"}
         style={{
-          ["--foil-strength" as string]: halloween ? 0.36 : 0.8,
+          ["--foil-strength" as string]: eventFrame ? 0.36 : 0.8,
           ["--foil-frame" as string]: `url("${frameUrl(card)}")`,
         }}
         onPointerMove={tiltFoil}

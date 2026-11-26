@@ -285,6 +285,18 @@
   text-shadow: 0 1px 2px #fff9;
 }
 
+.framed-card[data-sss-border^="christmas-"] footer,
+.framed-card[data-sss-border^="christmas-"] footer span {
+  color: #1a1410;
+  text-shadow: 0 1px 2px #fff9;
+}
+
+.framed-card[data-sss-border="christmas-gift"] footer,
+.framed-card[data-sss-border="christmas-gift"] footer span {
+  color: #fff6e8;
+  text-shadow: 0 1px 3px #000;
+}
+
 .foil {
   box-shadow: 0 0 24px #c5f27718;
   transition: box-shadow 0.45s ease-out;
@@ -615,6 +627,45 @@
 
 .foil-sample[data-holo="halloween-6"] .foil-sweep {
   background-image: linear-gradient(135deg, transparent 40%, rgba(var(--halloween-shine), 0.55) 49%, transparent 53%);
+}
+
+.foil-sample[data-holo^="christmas-"] {
+  --christmas-shine: 210, 235, 255;
+}
+
+.foil-sample[data-holo="christmas-snowfall"] { --christmas-shine: 190, 225, 255; }
+.foil-sample[data-holo="christmas-gift"] { --christmas-shine: 255, 196, 92; }
+.foil-sample[data-holo="christmas-eve"] { --christmas-shine: 170, 230, 205; }
+.foil-sample[data-holo="christmas-reindeer"] { --christmas-shine: 240, 200, 120; }
+
+.foil-sample[data-holo^="christmas-"] .foil-stars {
+  display: none;
+}
+
+.foil-sample[data-holo^="christmas-"] .foil-sweep {
+  opacity: 0.44;
+  background-image: linear-gradient(115deg, transparent 38%, rgba(var(--christmas-shine), 0.15) 46%, rgba(var(--christmas-shine), 0.65) 50%, rgba(var(--christmas-shine), 0.12) 54%, transparent 62%);
+  animation-duration: 13s;
+}
+
+.foil-sample[data-holo^="christmas-"] .foil-color {
+  opacity: 0.1;
+  mix-blend-mode: screen;
+  background: radial-gradient(ellipse at 35% 80%, rgba(var(--christmas-shine), 0.45), transparent 65%);
+  animation: none;
+}
+
+.foil-sample[data-holo^="christmas-"] .foil-glare {
+  opacity: 0.07;
+}
+
+.foil-sample[data-holo^="christmas-"] .foil-grain {
+  opacity: 0.035;
+  background: repeating-linear-gradient(130deg, rgba(var(--christmas-shine), 0.45) 0 1px, transparent 1px 14px);
+}
+
+.foil-sample[data-holo="christmas-snowfall"] .foil-grain {
+  background: repeating-radial-gradient(ellipse at 75% 45%, transparent 0 25px, rgba(var(--christmas-shine), 0.4) 27px, transparent 30px 65px);
 }
 
 @keyframes foil-sweep {

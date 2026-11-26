@@ -605,6 +605,12 @@ export function cardTypeLabel(card: Card): string {
   ) {
     return "Halloween event";
   }
+  // Christmas event editions use christmas-* borders (or a Christmas event name).
+  // Do not match variant names alone — many regular SSS arts are titled "Christmas"
+  // but still use red-luxury / other standard borders.
+  if (border.startsWith("christmas") || eventName.toLowerCase().includes("christmas")) {
+    return "Christmas event";
+  }
   if (
     card.game.trim().toLowerCase() === "promos" ||
     card.holo === "kcc-chan" ||
