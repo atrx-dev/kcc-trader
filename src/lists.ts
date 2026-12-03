@@ -69,7 +69,9 @@ interface EntryRow {
   auto?: number;
 }
 
-const KEY_PATTERN = /^[0-9a-f-]{36}:(?:[0-9a-f-]{36})?:(?:Common|B|A|S|SS|SSS)$/i;
+// Optional edition fingerprint (`border+artId`) for legacy catalog keys.
+const KEY_PATTERN =
+  /^[0-9a-f-]{36}:(?:[0-9a-f-]{36})?:(?:Common|B|A|S|SS|SSS)(?::[a-z0-9-]*\+[0-9a-f-]*)?$/i;
 const MAX_PER_LIST = 1_000; // 400;
 const MAX_CHANGES = 200;
 const SEEN_RESOLUTION = 60 * 60 * 1000;

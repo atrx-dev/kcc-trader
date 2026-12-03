@@ -1,4 +1,5 @@
 import {
+  artIdFromImage,
   asLegacyCard,
   baseCardKey,
   cardKey,
@@ -462,10 +463,22 @@ function activeByBase(cards: Card[]): Map<string, Card> {
   return map;
 }
 
+function sameArt(a: Pick<Card, "image">, b: Pick<Card, "image">): boolean {
+  const id = artIdFromImage(a.image);
+  return Boolean(id) && id === artIdFromImage(b.image);
+}
+
+/** True when `card` is a frozen edition that still differs from the live dex printing. */
 function legacyStillDistinct(card: Card, current: Map<string, Card>): boolean {
   const now = current.get(baseCardKey(card));
-  if (!now) return true;
-  return !sameVisual(card, now);
+  if (now) return !sameVisual(card, now);
+  // Collection variant ids drift from dex (SS artwork keys, Original secret id).
+  // Same art on any live printing of this character+rank means it is already public.
+  for (const other of current.values()) {
+    if (other.id !== card.id || other.rank !== card.rank) continue;
+    if (sameArt(card, other)) return false;
+  }
+  return true;
 }
 
 export async function writeLegacyEditions(env: SyncEnv, cards: Card[]): Promise<void> {
@@ -473,33 +486,37 @@ export async function writeLegacyEditions(env: SyncEnv, cards: Card[]): Promise<
 }
 
 export async function mergeLegacyEditions(env: SyncEnv, incoming: Card[]): Promise<Card[]> {
+  const catalog = await readCatalog(env);
+  const current = activeByBase(catalog.cards);
   const stored = await readLegacyEditions(env);
   const byKey = new Map(stored.map((card) => [cardKey(asLegacyCard(card)), asLegacyCard(card)]));
   let changed = false;
   for (const card of incoming) {
+    if (!legacyStillDistinct(card, current)) continue;
     const legacy = asLegacyCard(card);
     const key = cardKey(legacy);
     if (byKey.has(key)) continue;
     byKey.set(key, legacy);
     changed = true;
   }
-  const next = [...byKey.values()];
+  const next = [...byKey.values()].filter((card) => legacyStillDistinct(card, current));
+  if (next.length !== byKey.size) changed = true;
   if (changed) await writeLegacyEditions(env, next);
   return next;
 }
 
 export async function addLegacyEditions(env: SyncEnv, cards: Card[]): Promise<boolean> {
-  if (cards.length === 0) return false;
-  const catalog = await readCatalog(env);
-  const current = activeByBase(catalog.cards);
-  const candidates = cards.filter((card) => legacyStillDistinct(card, current));
-  if (candidates.length === 0) return false;
   const before = await readLegacyEditions(env);
   const beforeKeys = new Set(before.map((card) => cardKey(asLegacyCard(card))));
-  const merged = await mergeLegacyEditions(env, candidates);
-  const added = merged.some((card) => !beforeKeys.has(cardKey(card)));
-  if (!added) return false;
-  return publishLegacyIntoCatalog(env, merged);
+  const merged = await mergeLegacyEditions(env, cards);
+  const afterKeys = new Set(merged.map((card) => cardKey(card)));
+  const storeChanged =
+    merged.length !== before.length ||
+    merged.some((card) => !beforeKeys.has(cardKey(card))) ||
+    [...beforeKeys].some((key) => !afterKeys.has(key));
+  // Always reconcile the catalog so false legacies (public art) get pruned.
+  const published = await publishLegacyIntoCatalog(env, merged);
+  return storeChanged || published;
 }
 
 /** @deprecated Use addLegacyEditions */
@@ -511,16 +528,30 @@ export async function publishLegacyIntoCatalog(env: SyncEnv, legacy?: Card[]): P
   const catalog = await readCatalog(env);
   if (!catalog.syncedAt) return false;
   const editions = legacy ?? (await readLegacyEditions(env));
-  const current = activeByBase(catalog.cards);
-  const extras = editions.filter((card) => legacyStillDistinct(card, current));
-  const known = new Set(catalog.cards.map((card) => cardKey(card)));
+  const live = catalog.cards.filter((card) => !card.legacy);
+  const current = activeByBase(live);
   const at = new Date().toISOString();
-  const fresh = extras.filter((card) => !known.has(cardKey(card))).map((card) => ({
-    ...asLegacyCard(card),
-    addedAt: card.addedAt ?? at,
-  }));
-  if (fresh.length === 0) return false;
-  await writeKey(env, "catalog", JSON.stringify({ ...catalog, cards: [...catalog.cards, ...fresh] }));
+  const priorLegacy = new Map(
+    catalog.cards.filter((card) => card.legacy).map((card) => [cardKey(asLegacyCard(card)), card]),
+  );
+  const extras = new Map<string, Card>();
+  for (const card of editions) {
+    if (!legacyStillDistinct(card, current)) continue;
+    const legacyCard = asLegacyCard(card);
+    const key = cardKey(legacyCard);
+    if (extras.has(key)) continue;
+    extras.set(key, {
+      ...legacyCard,
+      addedAt: priorLegacy.get(key)?.addedAt ?? card.addedAt ?? at,
+    });
+  }
+  const nextLegacy = [...extras.values()];
+  const priorKeys = [...priorLegacy.keys()].sort();
+  const nextKeys = nextLegacy.map((card) => cardKey(card)).sort();
+  const unchanged =
+    priorKeys.length === nextKeys.length && priorKeys.every((key, index) => key === nextKeys[index]);
+  if (unchanged) return false;
+  await writeKey(env, "catalog", JSON.stringify({ ...catalog, cards: [...live, ...nextLegacy] }));
   return true;
 }
 
