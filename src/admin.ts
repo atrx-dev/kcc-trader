@@ -1,4 +1,4 @@
-import { recordCollection, syncLists, type CollectionStats } from "./lists.ts";
+import { recordCollection, STALE_PRIVATE_MS, syncLists, type CollectionStats } from "./lists.ts";
 import { isSpare, ownsCard, readOwned, type OwnedResponse, type SyncedProfile } from "./owned.ts";
 import { addSsArtwork, readCatalog, removeKey, writeKey } from "./sync.ts";
 import { cardKey } from "./types.ts";
@@ -10,6 +10,8 @@ const JOB_KEY = "profile-sync";
 const LOCK_KEY = "profile-sync-lock";
 const LOCK_MS = 120_000;
 const FAILURE_LIMIT = 20;
+const SYNC_EVERY_MS = 12 * 60 * 60 * 1000;
+const PASSES_PER_STEP = 4;
 
 export function isAdmin(user: { id: string } | null): boolean {
   return user !== null && ADMINS.has(user.id);
@@ -82,7 +84,20 @@ export async function profileSyncStatus(env: AdminEnv): Promise<ProfileSyncProgr
   return progressOf(job, await lockHeld(env));
 }
 
-export async function stepProfileSync(env: AdminEnv, restart: boolean): Promise<ProfileSyncProgress> {
+export async function stepScheduledProfileSync(env: AdminEnv): Promise<ProfileSyncProgress> {
+  const job = await env.CARDS.get<ProfileJob>(JOB_KEY, "json");
+  if (job && !job.finishedAt) return stepProfileSync(env, false);
+  if (job?.finishedAt && Date.now() - Date.parse(job.finishedAt) < SYNC_EVERY_MS) {
+    return progressOf(job, await lockHeld(env));
+  }
+  return stepProfileSync(env, true, { activeOnly: true });
+}
+
+export async function stepProfileSync(
+  env: AdminEnv,
+  restart: boolean,
+  options?: { activeOnly?: boolean },
+): Promise<ProfileSyncProgress> {
   if (await lockHeld(env)) {
     const job = await env.CARDS.get<ProfileJob>(JOB_KEY, "json");
     return job ? progressOf(job, true) : { ...IDLE, locked: true };
@@ -91,7 +106,7 @@ export async function stepProfileSync(env: AdminEnv, restart: boolean): Promise<
   await writeKey(env, LOCK_KEY, String(lockedAt), { expirationTtl: 120 });
   try {
     let job = await env.CARDS.get<ProfileJob>(JOB_KEY, "json");
-    if (restart || !job) job = await freshJob(env);
+    if (restart || !job) job = await freshJob(env, options?.activeOnly === true);
     else if (job.finishedAt) return progressOf(job, false);
     if (job.index >= job.traders.length) {
       job.finishedAt = job.finishedAt ?? new Date().toISOString();
@@ -106,6 +121,11 @@ export async function stepProfileSync(env: AdminEnv, restart: boolean): Promise<
     }
     try {
       const outcome = await refreshTrader(env, trader);
+      if (outcome === "incomplete") {
+        job.last = trader.name;
+        await writeKey(env, JOB_KEY, JSON.stringify(job));
+        return progressOf(job, false);
+      }
       job[outcome] += 1;
     } catch (error) {
       job.failed += 1;
@@ -131,10 +151,13 @@ export async function stepProfileSync(env: AdminEnv, restart: boolean): Promise<
   }
 }
 
-async function freshJob(env: AdminEnv): Promise<ProfileJob> {
-  const rows = await env.DB.prepare(
-    "SELECT id, kcc_id, name FROM traders ORDER BY name COLLATE NOCASE",
-  ).all<{ id: string; kcc_id: string | null; name: string }>();
+async function freshJob(env: AdminEnv, activeOnly: boolean): Promise<ProfileJob> {
+  const query = activeOnly
+    ? env.DB.prepare(
+        "SELECT id, kcc_id, name FROM traders WHERE last_seen_at >= ? ORDER BY name COLLATE NOCASE",
+      ).bind(Date.now() - STALE_PRIVATE_MS)
+    : env.DB.prepare("SELECT id, kcc_id, name FROM traders ORDER BY name COLLATE NOCASE");
+  const rows = await query.all<{ id: string; kcc_id: string | null; name: string }>();
   return {
     traders: rows.results.map((row) => ({
       id: row.id,
@@ -153,15 +176,25 @@ async function freshJob(env: AdminEnv): Promise<ProfileJob> {
   };
 }
 
-async function refreshTrader(env: AdminEnv, trader: ProfileTrader): Promise<"updated" | "private" | "missing"> {
+async function refreshTrader(
+  env: AdminEnv,
+  trader: ProfileTrader,
+): Promise<"updated" | "private" | "missing" | "incomplete"> {
   let owned: OwnedResponse;
   try {
     owned = await readOwned(env, trader.profileId, true, true);
+    let passes = 1;
+    while (!owned.complete && passes < PASSES_PER_STEP) {
+      await touchLock(env);
+      owned = await readOwned(env, trader.profileId, true, true);
+      passes += 1;
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
     if (message.includes("404")) return "missing";
     throw error;
   }
+  if (!owned.complete) return "incomplete";
   const profile = owned.profile;
   if (!profile) return "missing";
   const stats = collectionStats(profile);
@@ -215,4 +248,8 @@ function progressOf(job: ProfileJob, locked: boolean): ProfileSyncProgress {
 async function lockHeld(env: AdminEnv): Promise<boolean> {
   const lock = await env.CARDS.get(LOCK_KEY);
   return Boolean(lock && Date.now() - Number(lock) < LOCK_MS);
+}
+
+async function touchLock(env: AdminEnv): Promise<void> {
+  await writeKey(env, LOCK_KEY, String(Date.now()), { expirationTtl: 120 });
 }

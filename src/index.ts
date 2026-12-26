@@ -34,7 +34,7 @@ import {
   type SyncedProfile,
 } from "./owned.ts";
 import { profileEmbed, withProfileMeta } from "./embed.ts";
-import { isAdmin, profileSyncStatus, stepProfileSync } from "./admin.ts";
+import { isAdmin, profileSyncStatus, stepProfileSync, stepScheduledProfileSync } from "./admin.ts";
 import { addSsArtwork, catalogSyncStatus, discoverHiddenCards, ensureKccChanPromo, readCatalog, removeKey, stepCatalogSync } from "./sync.ts";
 import { findTrades, wishlistDemand } from "./trades.ts";
 import { cardKey } from "./types.ts";
@@ -428,9 +428,20 @@ export default {
       ctx.waitUntil(purgeStalePrivateTraders(env));
       return;
     }
-    ctx.waitUntil(stepCatalogSync(env));
+    ctx.waitUntil(runCatalogAndProfiles(env));
   },
 } satisfies ExportedHandler<Env>;
+
+async function runCatalogAndProfiles(env: Env): Promise<void> {
+  let catalogError: unknown;
+  try {
+    await stepCatalogSync(env);
+  } catch (error) {
+    catalogError = error;
+  }
+  await stepScheduledProfileSync(env);
+  if (catalogError) throw catalogError;
+}
 
 async function purgeStalePrivateTraders(env: Env): Promise<void> {
   const stale = (await listStalePrivateTraders(env)).filter((trader) => !isAdmin({ id: trader.id }));

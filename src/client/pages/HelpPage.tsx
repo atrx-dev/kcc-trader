@@ -49,6 +49,10 @@ export function HelpPage({ onOpen }: { onOpen: (page: Page, href: string) => voi
           you press the sync button in any filter panel. It waits an hour between tries. While it is waiting, its
           tooltip says when the next sync is.
         </p>
+        <p>
+          If you opened KCC Trader in the last 30 days, your public profile and collection also sync every 12 hours.
+          Leaderboard numbers and your lists update with that refresh, even when you are not on the site.
+        </p>
         <Figure src="/help/sync-button.svg" alt="The sync button is the round arrow in the filter panel." />
         <p>
           After you make the profile public, the first-visit popup can sync right away: open your KCC profile from it,
@@ -181,7 +185,10 @@ export function HelpPage({ onOpen }: { onOpen: (page: Page, href: string) => voi
           The trophy in the header opens it. So does the traders count on the catalog banner. A row opens that person's
           page.
         </p>
-        <p>You show up after you visit with a public collection. The numbers are the ones from your last sync.</p>
+        <p>
+          You show up after you visit with a public collection. The numbers are the ones from the last collection sync,
+          including the automatic refresh every 12 hours.
+        </p>
       </Article>
 
       <p className="text-sm text-white/55">

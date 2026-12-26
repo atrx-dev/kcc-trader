@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 220" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="640" y2="220" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2a2148"/>
+      <stop offset="1" stop-color="#221b3c"/>
+    </linearGradient>
+    <linearGradient id="avatar" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#8ee0b2"/>
+      <stop offset="1" stop-color="#3d8f78"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="220" fill="url(#bg)"/>
+  <rect x="72" y="48" width="496" height="124" rx="28" fill="#171320" stroke="#fff" stroke-opacity="0.1"/>
+  <circle cx="132" cy="110" r="28" fill="url(#avatar)"/>
+  <text x="176" y="102" fill="#fff" font-family="Segoe UI, sans-serif" font-size="18" font-weight="800">Mika</text>
+  <text x="176" y="126" fill="#fff" fill-opacity="0.55" font-family="Segoe UI, sans-serif" font-size="13">Synced 12 hours ago</text>
+  <rect x="400" y="88" width="125" height="44" rx="22" fill="#fde7b0"/>
+  <g transform="translate(416 101) scale(0.75)" fill="none" stroke="#1b1509" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 12a9 9 0 0 1 15.5-6.3L21 8"/>
+    <path d="M21 3v5h-5"/>
+    <path d="M21 12a9 9 0 0 1-15.5 6.3L3 16"/>
+    <path d="M3 21v-5h5"/>
+  </g>
+  <text x="442" y="110" fill="#1b1509" font-family="Segoe UI, sans-serif" font-size="14" font-weight="700" dominant-baseline="central">Every 12h</text>
+</svg>

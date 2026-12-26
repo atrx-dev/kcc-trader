@@ -205,7 +205,7 @@ export function AdminPage() {
       <Panel
         icon={Users}
         title="Profiles and collections"
-        body="Fetches each trader's public KCC profile and collection. Leaderboard numbers update, and their lists sync the same way they would from the sync button. Keep this page open until it finishes."
+        body="Fetches each trader's public KCC profile and collection. Leaderboard numbers update, and their lists sync the same way they would from the sync button. Active traders are also refreshed automatically every 12 hours."
         action={
           <SyncButtons
             busy={busy === "profiles"}

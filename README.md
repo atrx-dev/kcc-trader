@@ -53,7 +53,7 @@ Or connect the GitHub repo to Workers Builds with:
 - Build command: `npm run build`
 - Deploy command: `npx wrangler deploy`
 
-Set the same secrets on the Worker as in `.dev.vars`. Cron triggers in `wrangler.jsonc` drive catalog/profile maintenance.
+Set the same secrets on the Worker as in `.dev.vars`. Cron triggers in `wrangler.jsonc` drive catalog and profile maintenance: the card dex catalog refreshes at most every 12 hours, and traders seen in the last 30 days get a profile and collection sync on the same interval.
 
 ## License
 
